@@ -113,11 +113,11 @@ npm run synth       # cdk synth con env=staging y valores de prueba
 
 ## Infraestructura y despliegue
 
-La infraestructura es una app AWS CDK v2 (TypeScript) en `infra/`, con dos stacks en la cuenta `147997127433`, región `us-east-2`:
+La infraestructura es una app AWS CDK v2 (TypeScript) en `infra/`, con los stacks de entrega de la landing en la cuenta EAFIT `914800441297`, región `us-east-2`:
 
 | Stack | Quién lo despliega | Qué contiene |
 |---|---|---|
-| `m3tric-staging-LandingDeliveryIdentityStack` | Una persona (ya desplegado) | Rol de GitHub Actions por OIDC (confianza exacta: environment `landing-staging`, rama `main` y workflow `deploy`/`publish`/`rollback`, con la política de publicación), rol de ejecución de CloudFormation acotado y sin IAM, y bucket de assets propio |
+| `m3tric-staging-LandingDeliveryIdentityStack` | Una persona (ya desplegado) | Rol de GitHub Actions por OIDC (los jobs de entrega usan el environment `landing-eafit-staging` desde `main`), rol de ejecución de CloudFormation acotado y sin IAM, y bucket de assets propio |
 | `m3tric-staging-LandingSiteStack` | GitHub Actions | Bucket S3 privado (BPA, SSE-S3, versionado), CloudFront con OAC, cabeceras de seguridad y CSP (quita las cabeceras de implementación del origen), bucket de logs y presupuesto. Sin recursos IAM |
 
 Ningún rol del bootstrap compartido de CDK interviene en el despliegue del sitio. Detalle, modelo de seguridad y supresiones de `cdk-nag`: `infra/README.md`. Decisiones: `docs/adr/ADR-002`. Auditoría de seguridad, migración y verificación en vivo: `docs/evidence/live/security-hardening.md`.
@@ -129,11 +129,12 @@ Los workflows están en `.github/workflows/`. Todas las *actions* están fijadas
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
 | `ci.yml` | En cada pull request y como parte de `deploy.yml` | `hygiene`; gate de release por perfil (`staging` y `production`); E2E en chromium y firefox (Ubuntu) y webkit (macOS); infra (lint, typecheck, vitest + cdk-nag, `cdk synth`). Sin credenciales de AWS |
-| `deploy.yml` («Deploy staging») | Push a `main` y manual (`reason` obligatorio) | `ci` → `synth` (sin token OIDC) → `infra` (`cdk deploy` del stack del sitio por OIDC, con el rol de ejecución acotado) → `publish.yml` |
-| `publish.yml` | Llamado por `deploy.yml` y `rollback.yml` | `build` (sin token OIDC: `npm run release` con perfil staging) → `publish` (verifica el artefacto, `publish.sh`, invalidación, smoke, manifiesto `_deploy/manifest.json`) |
-| `rollback.yml` («Rollback staging») | Manual (`ref` + `reason`) | Reconstruye un commit anterior de `main` y lo publica (ADR-007) |
+| `deploy.yml` («Deploy EAFIT staging») | Manual desde `main` con `deployment_target=eafit-staging`, `platform_url` HTTPS y `reason` | `ci` → `synth` (sin token OIDC) → `infra` (`cdk deploy` del stack del sitio por OIDC, con el rol de ejecución acotado) → `publish.yml` |
+| `publish.yml` | Llamado por `deploy.yml` | `build` (sin token OIDC: `npm run release` con perfil staging) → `publish` (verifica el artefacto, `publish.sh`, invalidación, smoke, manifiesto `_deploy/manifest.json`) |
 
-Variables del environment de GitHub `landing-staging`: `AWS_DEPLOY_ROLE_ARN`, `AWS_CFN_EXEC_ROLE_ARN`, `AWS_REGION`, `PLATFORM_URL` (y, opcionales, `CONTACT_EMAIL`, `CONTACT_PHONE`). `main` está protegida por el ruleset `main-protegida` (PR y checks obligatorios). Procedimiento completo, verificación y resolución de problemas: `docs/OPERACION.md`.
+El rollback manual de Flypark se retiró junto con la publicación en esa cuenta.
+
+Variables del environment de GitHub `landing-eafit-staging`: `AWS_DEPLOY_ROLE_ARN`, `AWS_CFN_EXEC_ROLE_ARN`, `AWS_REGION` (y, opcionales, `CONTACT_EMAIL`, `CONTACT_PHONE`). `main` está protegida por el ruleset `main-protegida` (PR y checks obligatorios). La operación histórica de Flypark se conserva en `docs/OPERACION.md`.
 
 ## Estructura del proyecto
 
@@ -171,7 +172,7 @@ infra/                        # App CDK (bin/, lib/, config/, test/)
 tests/
 ├── e2e/                      # Playwright: content, links, cta, responsive, visual, interaction, resilience, a11y, three
 └── helpers/                  # env, page, lighthouse, contrast, serve-gzip
-.github/workflows/            # ci, deploy, publish, rollback
+.github/workflows/            # ci, deploy, publish
 docs/                         # SPEC, SPEC-UNIFICACION, TRACEABILITY, OPERACION, CONTENIDOS, ASSETS, adr/, evidence/
 ```
 

@@ -1,6 +1,6 @@
 # Manual técnico de operación y publicación
 
-Cómo se construye, valida, publica, verifica y revierte la landing de M3TRIC. Describe el pipeline **real** del repositorio (GitHub Actions + AWS CDK + S3 privado + CloudFront). Cada dato proviene de los archivos citados; si un archivo cambia, este manual debe actualizarse con él.
+La publicación vigente en EAFIT usa el flujo manual descrito en el [README](../README.md#cicd). Las secciones siguientes documentan el procedimiento histórico de Flypark, incluido el rollback retirado.
 
 Documentos relacionados: `docs/SPEC.md` (§9–§12), `infra/README.md` (detalle de los stacks), `docs/TRACEABILITY.md` (estado de cada requisito), `docs/adr/` (decisiones).
 

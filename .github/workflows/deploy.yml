@@ -1,19 +1,18 @@
-name: Deploy staging (explicit manual account)
+name: Deploy EAFIT staging
 
 on:
   workflow_dispatch:
     inputs:
       deployment_target:
-        description: Explicit deployment account (source auto deployment remains paused)
+        description: Deployment account
         type: choice
         required: true
         options:
-          - flypark-staging
           - eafit-staging
       platform_url:
-        description: Actual target platform HTTPS URL (required for EAFIT; source uses its environment variable)
+        description: EAFIT platform HTTPS URL
         type: string
-        required: false
+        required: true
       reason:
         description: Why this manual deploy
         type: string
@@ -22,10 +21,9 @@ on:
 permissions:
   contents: read
 
-# One deploy or rollback at a time, never cancelling one in flight (a cancelled CloudFormation/S3 pass leaves
-# a half-published site). A newer pending run replaces an older pending one: only the latest main matters.
+# Serialize EAFIT deployments so a running publication finishes before the next one starts.
 concurrency:
-  group: ${{ inputs.deployment_target == 'eafit-staging' && 'landing-eafit-staging' || 'landing-staging' }}
+  group: landing-eafit-staging
   cancel-in-progress: false
 
 env:
@@ -140,7 +138,7 @@ jobs:
       release_id: ${{ needs.synth.outputs.release_id }}
       # Environment variables are only readable in a job that declares the environment; the build job in
       # publish.yml deliberately does not, so they travel as inputs.
-      platform_url: ${{ needs.select.outputs.profile == 'eafit-staging' && inputs.platform_url || vars.PLATFORM_URL }}
+      platform_url: ${{ inputs.platform_url }}
       contact_email: ${{ vars.CONTACT_EMAIL }}
       contact_phone: ${{ vars.CONTACT_PHONE }}
     env:
@@ -240,4 +238,4 @@ jobs:
       platform_url: ${{ needs.infra.outputs.platform_url }}
       contact_email: ${{ needs.infra.outputs.contact_email }}
       contact_phone: ${{ needs.infra.outputs.contact_phone }}
-      reason: ${{ github.event_name == 'workflow_dispatch' && inputs.reason || format('push to {0}', github.ref_name) }}
+      reason: ${{ inputs.reason }}
